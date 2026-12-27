@@ -1,6 +1,6 @@
 {
-  "name": "Studio Whiteboard \u2022 Social Video Recorder",
-  "short_name": "StudioBoard",
+  "name": "Xboard Studio",
+  "short_name": "Xboard Studio",
   "description": "Offline-capable interactive whiteboard and social video lesson recorder with facecam, raw voice audio, and PDF/DOCX/PPTX import.",
   "start_url": "./index.html",
   "scope": "./",
