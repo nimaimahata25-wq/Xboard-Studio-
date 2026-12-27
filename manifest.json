@@ -1,0 +1,25 @@
+{
+  "name": "Studio Whiteboard \u2022 Social Video Recorder",
+  "short_name": "StudioBoard",
+  "description": "Offline-capable interactive whiteboard and social video lesson recorder with facecam, raw voice audio, and PDF/DOCX/PPTX import.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
