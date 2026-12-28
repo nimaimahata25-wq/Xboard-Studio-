@@ -3,12 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="Xboard Studio"/>
-  <meta name="mobile-web-app-capable" content="Xboard Studio" />
-  <title>Xboard Studio </title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Xboard Studio • Social Video Recorder</title>
+  <meta name="apple-mobile-web-app-title" content="Xboard Studio" />
+  <meta name="application-name" content="Xboard Studio" />
   <meta name="description" content="Single-file interactive whiteboard and social video lesson recorder with facecam, raw voice audio, pinch-to-zoom, and offline PDF/DOCX/PPTX import." />
   <meta name="theme-color" content="#090d16" />
-  <meta property="og:title" content="Studio Whiteboard • Social Video Recorder" />
+  <meta property="og:title" content="Xboard Studio • Social Video Recorder" />
   <meta property="og:description" content="Interactive whiteboard and video recorder for educators and creators." />
   <meta property="og:image" content="logo.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="logo.png" />
@@ -608,23 +610,23 @@
     .tap-nav-flash.show { opacity: 1; }
 
     /* =====================================================
-       MINIMAL FLOATING TIMER (Timer Showing + Cross Mark)
+       LARGE YOUTUBE-VISIBLE FLOATING TIMER (Big Readout + Cross Mark)
        ===================================================== */
     .minimal-floating-timer {
       position: absolute;
-      top: 12px;
+      top: 14px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(9, 13, 22, 0.92);
+      backdrop-filter: blur(10px);
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
       border-radius: 999px;
-      padding: 3px 6px 3px 10px;
+      padding: 6px 12px 6px 16px;
       display: none;
       align-items: center;
-      gap: 6px;
+      gap: 10px;
       z-index: 38;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
     }
 
     .minimal-floating-timer.visible {
@@ -633,11 +635,13 @@
 
     .minimal-floating-timer.warning {
       border-color: var(--warn);
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.5);
     }
 
     .minimal-floating-timer.finished {
       border-color: var(--danger);
-      box-shadow: 0 0 16px rgba(239, 68, 68, 0.55);
+      background: rgba(127, 29, 29, 0.94);
+      box-shadow: 0 0 26px rgba(239, 68, 68, 0.75);
     }
 
     .drag-grip {
@@ -648,19 +652,26 @@
       touch-action: none;
     }
 
+    .minimal-floating-timer .drag-grip {
+      font-size: 18px;
+      padding: 2px 4px;
+    }
+
     .drag-grip:active {
       cursor: grabbing;
       color: #fff;
     }
 
     .timer-readout {
-      font-size: 16px;
-      font-weight: 800;
+      font-size: 32px;
+      font-weight: 900;
       font-variant-numeric: tabular-nums;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
+      line-height: 1.05;
       color: #ffffff;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
       cursor: pointer;
-      padding: 2px 4px;
+      padding: 2px 8px;
     }
 
     .minimal-floating-timer.warning .timer-readout {
@@ -668,19 +679,19 @@
     }
 
     .minimal-floating-timer.finished .timer-readout {
-      color: #f87171;
+      color: #fecaca;
       animation: pulse 0.8s infinite;
     }
 
     .timer-cut-btn {
-      width: 24px;
-      height: 24px;
-      min-height: 24px;
+      width: 30px;
+      height: 30px;
+      min-height: 30px;
       padding: 0;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.12);
-      color: #cbd5e1;
-      font-size: 12px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      font-size: 14px;
       font-weight: 700;
     }
 
@@ -1843,6 +1854,7 @@
     let micRawStream = null;
     let audioCtx = null;
     let analyserNode = null;
+    let recAudioDestNode = null;
     let micMeterRaf = null;
 
     // Preview Modal State
@@ -3623,20 +3635,65 @@
       document.getElementById('popTimerStartPauseBtn').textContent = timerRunning ? '⏸ Pause' : '▶ Start';
     }
 
+    function synthesizeTimeUpAlarmOnContext(targetCtx, extraDestNode = null) {
+      if (!targetCtx) return;
+      const now = targetCtx.currentTime;
+      // Crisp 3-pulse "Time Up!" bell chime (A5 -> A5 -> D6) clearly audible on YouTube
+      const notes = [
+        { freq: 880,     start: 0.00, dur: 0.16, peak: 0.36 },
+        { freq: 880,     start: 0.20, dur: 0.16, peak: 0.36 },
+        { freq: 1174.66, start: 0.40, dur: 0.48, peak: 0.44 }
+      ];
+
+      notes.forEach((n) => {
+        const osc = targetCtx.createOscillator();
+        const overtone = targetCtx.createOscillator();
+        const gain = targetCtx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+
+        overtone.type = 'sine';
+        overtone.frequency.setValueAtTime(n.freq * 2, now + n.start);
+        const overGain = targetCtx.createGain();
+        overGain.gain.setValueAtTime(0.22, now + n.start);
+
+        gain.gain.setValueAtTime(0.0001, now + n.start);
+        gain.gain.linearRampToValueAtTime(n.peak, now + n.start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + n.start + n.dur);
+
+        osc.connect(gain);
+        overtone.connect(overGain);
+        overGain.connect(gain);
+
+        // Play to local speaker
+        gain.connect(targetCtx.destination);
+        // Also inject directly into the active video recording audio track
+        if (extraDestNode) {
+          gain.connect(extraDestNode);
+        }
+
+        osc.start(now + n.start);
+        overtone.start(now + n.start);
+        osc.stop(now + n.start + n.dur + 0.02);
+        overtone.stop(now + n.start + n.dur + 0.02);
+      });
+    }
+
     function playTimerDoneChime() {
       try {
+        const burnSound = document.getElementById('timerBurnVideoCheck')?.checked !== false;
+        if (isRecording && audioCtx && recAudioDestNode && burnSound) {
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+          synthesizeTimeUpAlarmOnContext(audioCtx, recAudioDestNode);
+          return;
+        }
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         const chimeCtx = new AudioContextClass();
-        const osc = chimeCtx.createOscillator();
-        const gain = chimeCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, chimeCtx.currentTime);
-        gain.gain.setValueAtTime(0.15, chimeCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, chimeCtx.currentTime + 0.45);
-        osc.connect(gain);
-        gain.connect(chimeCtx.destination);
-        osc.start();
-        osc.stop(chimeCtx.currentTime + 0.46);
+        synthesizeTimeUpAlarmOnContext(chimeCtx, null);
+        setTimeout(() => chimeCtx.close().catch(() => {}), 1100);
       } catch (_) {}
     }
 
@@ -3758,36 +3815,43 @@
         relY = ((timerRect.top + timerRect.height / 2) - wrapRect.top) / wrapRect.height;
       }
 
-      const cx = Math.max(115, Math.min(WIDTH - 115, relX * WIDTH));
-      const cy = Math.max(50, Math.min(HEIGHT - 50, relY * HEIGHT));
-      const boxW = 200;
-      const boxH = 64;
+      const isFinished = timerMode === 'down' && timerRemainingSeconds === 0;
+      const isWarning = timerMode === 'down' && timerRemainingSeconds > 0 && timerRemainingSeconds <= 5 && timerRunning;
+
+      // Large, bold YouTube-ready broadcast pill (340 x 108 on 1080p canvas)
+      const boxW = 340;
+      const boxH = 108;
+      const cx = Math.max(boxW / 2 + 16, Math.min(WIDTH - boxW / 2 - 16, relX * WIDTH));
+      const cy = Math.max(boxH / 2 + 16, Math.min(HEIGHT - boxH / 2 - 16, relY * HEIGHT));
 
       targetCtx.save();
-      targetCtx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      targetCtx.strokeStyle =
-        timerMode === 'down' && timerRemainingSeconds === 0
-          ? '#ef4444'
-          : timerMode === 'down' && timerRemainingSeconds <= 5 && timerRunning
-            ? '#f59e0b'
-            : 'rgba(148, 163, 184, 0.5)';
-      targetCtx.lineWidth = 3;
+      targetCtx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      targetCtx.shadowBlur = 18;
+      targetCtx.shadowOffsetY = 6;
+
+      targetCtx.fillStyle = isFinished ? 'rgba(127, 29, 29, 0.94)' : 'rgba(9, 13, 22, 0.92)';
+      targetCtx.strokeStyle = isFinished
+        ? '#ef4444'
+        : isWarning
+          ? '#f59e0b'
+          : 'rgba(255, 255, 255, 0.55)';
+      targetCtx.lineWidth = 5;
 
       targetCtx.beginPath();
-      targetCtx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, 32);
+      targetCtx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, boxH / 2);
       targetCtx.fill();
+      targetCtx.shadowColor = 'transparent';
       targetCtx.stroke();
 
-      targetCtx.fillStyle =
-        timerMode === 'down' && timerRemainingSeconds === 0
-          ? '#f87171'
-          : timerMode === 'down' && timerRemainingSeconds <= 5 && timerRunning
-            ? '#fbbf24'
-            : '#ffffff';
-      targetCtx.font = 'bold 34px sans-serif';
+      targetCtx.fillStyle = isFinished
+        ? '#fecaca'
+        : isWarning
+          ? '#fbbf24'
+          : '#ffffff';
+      targetCtx.font = '900 64px sans-serif';
       targetCtx.textAlign = 'center';
       targetCtx.textBaseline = 'middle';
-      targetCtx.fillText(formatTimerSeconds(timerRemainingSeconds), cx, cy + 2);
+      targetCtx.fillText(formatTimerSeconds(timerRemainingSeconds), cx, cy + 3);
       targetCtx.restore();
     }
 
@@ -5037,8 +5101,7 @@
     }
 
     async function buildFilteredAudioTrack(rawStream) {
-      const rawTrack = rawStream.getAudioTracks()[0];
-      if (!rawTrack) return null;
+      const rawTrack = rawStream ? rawStream.getAudioTracks()[0] : null;
 
       const needsDsp =
         audioSettings.filterPreset === 'clarity' ||
@@ -5050,56 +5113,70 @@
         audioCtx = new AudioContextClass();
         if (audioCtx.state === 'suspended') await audioCtx.resume();
 
-        const source = audioCtx.createMediaStreamSource(rawStream);
-        analyserNode = audioCtx.createAnalyser();
-        analyserNode.fftSize = 128;
-
-        if (!needsDsp) {
-          source.connect(analyserNode);
-          return rawTrack;
-        }
-
-        let lastNode = source;
-
-        if (audioSettings.filterPreset === 'rumble' || audioSettings.filterPreset === 'clarity') {
-          const hpf = audioCtx.createBiquadFilter();
-          hpf.type = 'highpass';
-          hpf.frequency.value = audioSettings.filterPreset === 'rumble' ? 140 : 100;
-          hpf.Q.value = 0.707;
-          lastNode.connect(hpf);
-          lastNode = hpf;
-        }
-
-        if (audioSettings.filterPreset === 'clarity') {
-          const eq = audioCtx.createBiquadFilter();
-          eq.type = 'peaking';
-          eq.frequency.value = 3000;
-          eq.Q.value = 1.1;
-          eq.gain.value = 2.5;
-          lastNode.connect(eq);
-          lastNode = eq;
-        }
-
-        const gainNode = audioCtx.createGain();
-        gainNode.gain.value = audioSettings.gainPercent / 100;
-        lastNode.connect(gainNode);
-        lastNode = gainNode;
-
-        const limiter = audioCtx.createDynamicsCompressor();
-        limiter.threshold.value = -1.5;
-        limiter.knee.value = 0;
-        limiter.ratio.value = 20;
-        limiter.attack.value = 0.002;
-        limiter.release.value = 0.08;
-        lastNode.connect(limiter);
-
         const destination = audioCtx.createMediaStreamDestination();
-        limiter.connect(analyserNode);
-        limiter.connect(destination);
+        recAudioDestNode = destination;
 
-        const processedTrack = destination.stream.getAudioTracks()[0];
-        return processedTrack && processedTrack.readyState === 'live' ? processedTrack : rawTrack;
+        // Keep WebAudio clock active with a zero-gain carrier so timer chimes record cleanly even when mic is muted
+        const silentOsc = audioCtx.createOscillator();
+        const silentGain = audioCtx.createGain();
+        silentGain.gain.value = 0;
+        silentOsc.connect(silentGain);
+        silentGain.connect(destination);
+        silentOsc.start();
+
+        if (rawStream && rawTrack) {
+          const source = audioCtx.createMediaStreamSource(rawStream);
+          analyserNode = audioCtx.createAnalyser();
+          analyserNode.fftSize = 128;
+
+          if (!needsDsp) {
+            // Raw voice: unity gain direct connection into recorder bus + level meter
+            source.connect(analyserNode);
+            source.connect(destination);
+          } else {
+            let lastNode = source;
+
+            if (audioSettings.filterPreset === 'rumble' || audioSettings.filterPreset === 'clarity') {
+              const hpf = audioCtx.createBiquadFilter();
+              hpf.type = 'highpass';
+              hpf.frequency.value = audioSettings.filterPreset === 'rumble' ? 140 : 100;
+              hpf.Q.value = 0.707;
+              lastNode.connect(hpf);
+              lastNode = hpf;
+            }
+
+            if (audioSettings.filterPreset === 'clarity') {
+              const eq = audioCtx.createBiquadFilter();
+              eq.type = 'peaking';
+              eq.frequency.value = 3000;
+              eq.Q.value = 1.1;
+              eq.gain.value = 2.5;
+              lastNode.connect(eq);
+              lastNode = eq;
+            }
+
+            const gainNode = audioCtx.createGain();
+            gainNode.gain.value = audioSettings.gainPercent / 100;
+            lastNode.connect(gainNode);
+            lastNode = gainNode;
+
+            const limiter = audioCtx.createDynamicsCompressor();
+            limiter.threshold.value = -1.5;
+            limiter.knee.value = 0;
+            limiter.ratio.value = 20;
+            limiter.attack.value = 0.002;
+            limiter.release.value = 0.08;
+            lastNode.connect(limiter);
+
+            limiter.connect(analyserNode);
+            limiter.connect(destination);
+          }
+        }
+
+        const mixedTrack = destination.stream.getAudioTracks()[0];
+        return mixedTrack && mixedTrack.readyState === 'live' ? mixedTrack : rawTrack;
       } catch (_) {
+        recAudioDestNode = null;
         return rawTrack;
       }
     }
@@ -5337,12 +5414,11 @@
         micRawStream = rawStream;
         micLabel = label;
 
-        if (micRawStream && micRawStream.getAudioTracks().length > 0) {
-          const finalAudioTrack = await buildFilteredAudioTrack(micRawStream);
-          if (finalAudioTrack) {
-            tracks.push(finalAudioTrack);
-            hasAudioTrack = true;
-          }
+        const hasMicInput = Boolean(micRawStream && micRawStream.getAudioTracks().length > 0);
+        const finalAudioTrack = await buildFilteredAudioTrack(hasMicInput ? micRawStream : null);
+        if (finalAudioTrack) {
+          tracks.push(finalAudioTrack);
+          hasAudioTrack = hasMicInput;
         }
 
         isRecording = true;
@@ -5435,6 +5511,7 @@
         audioCtx.close().catch(() => {});
         audioCtx = null;
         analyserNode = null;
+        recAudioDestNode = null;
       }
 
       const btn = document.getElementById('btnRecord');
@@ -5877,7 +5954,7 @@
           watermarkState.logoImg = defaultLogo;
           const lbl = document.getElementById('wmLogoFileName');
           if (lbl && lbl.textContent === 'No logo picture selected') {
-            lbl.textContent = 'Default: Studio Whiteboard Logo';
+            lbl.textContent = 'Default: Xboard Studio Logo';
           }
           if (watermarkState.enabled) renderBoard();
         }

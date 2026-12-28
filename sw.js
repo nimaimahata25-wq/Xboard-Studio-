@@ -1,4 +1,4 @@
-const CACHE_NAME = 'studio-whiteboard-v13';
+const CACHE_NAME = 'xboard-studio-v14';
 const CORE_ASSETS = [
   './',
   './index.html',
