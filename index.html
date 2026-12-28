@@ -748,6 +748,16 @@
       color: #fff;
     }
 
+    .floating-icon-btn.rec-btn {
+      border-color: rgba(239, 68, 68, 0.65);
+    }
+
+    .floating-icon-btn.rec-btn.recording {
+      background: rgba(239, 68, 68, 0.36);
+      border: 2px solid var(--danger);
+      animation: pulse 1s infinite;
+    }
+
     .floating-tools-win .win-close {
       width: 24px;
       height: 24px;
@@ -1647,11 +1657,13 @@
           <button class="timer-cut-btn" id="timerCloseBtn" title="Close Timer">✕</button>
         </div>
 
-        <!-- ICON-ONLY FLOATING QUICK TOOLS WINDOW (Vertical: Pen Top + Delete All Bottom) -->
+        <!-- ICON-ONLY FLOATING QUICK TOOLS WINDOW (Pen, Box Shape, Clear All & Start Recording) -->
         <div class="floating-tools-win" id="floatingToolsWin">
           <span class="drag-grip" id="floatToolsDragHandle" title="Drag Floating Tools">⠿</span>
           <button id="floatPenBtn" class="floating-icon-btn active" title="Pen Tool" aria-label="Pen Tool">✏️</button>
+          <button id="floatBoxBtn" class="floating-icon-btn" title="Box Shape Tool" aria-label="Box Shape Tool">⬜</button>
           <button id="floatDeleteAllBtn" class="floating-icon-btn" title="Delete All Drawings" aria-label="Delete All Drawings">🧹</button>
+          <button id="floatRecBtn" class="floating-icon-btn rec-btn" title="Start / Stop Recording" aria-label="Start / Stop Recording">⏺️</button>
           <button class="win-close" id="floatToolsCloseBtn" title="Hide Floating Bar" aria-label="Close">✕</button>
         </div>
 
@@ -1823,10 +1835,7 @@
     const MIN_ZOOM = 1;
     const MAX_ZOOM = 5;
 
-    // Tap-on-blank-spot navigation state
-    let tapNavEnabled = true;
-    let tapCandidate = null;
-    let pendingFirstPoint = null;
+    // Tap-on-blank-spot navigation disabled inside document (outside-document margin tap remains active)
 
     let isDrawing = false;
     let currentStroke = null;
@@ -2610,31 +2619,6 @@
     document.getElementById('btnTogglePages').onclick = () => togglePagesSidebar();
     document.getElementById('btnCloseSidebar').onclick = () => togglePagesSidebar(false);
 
-    function isBlankSpot(page, x, y) {
-      for (const item of page.images) {
-        if (
-          x >= item.x - 10 &&
-          x <= item.x + item.w + 10 &&
-          y >= item.y - 10 &&
-          y <= item.y + item.h + 10
-        ) {
-          return false;
-        }
-      }
-
-      const rx = Math.max(0, Math.floor(x - 7));
-      const ry = Math.max(0, Math.floor(y - 7));
-      const rw = Math.min(WIDTH - rx, 14);
-      const rh = Math.min(HEIGHT - ry, 14);
-      if (rw > 0 && rh > 0) {
-        const data = page.inkCtx.getImageData(rx, ry, rw, rh).data;
-        for (let i = 3; i < data.length; i += 4) {
-          if (data[i] > 12) return false;
-        }
-      }
-      return true;
-    }
-
     function triggerTapNavFlash(side, label) {
       const el = document.getElementById(side === 'left' ? 'flashLeft' : 'flashRight');
       el.textContent = label;
@@ -3078,11 +3062,9 @@
       const pts = [...activeBoardPointers.values()];
       if (pts.length < 2) return;
 
-      // Cancel any uncommitted 1-finger stroke or tap navigation started just before 2nd finger landed
+      // Cancel any uncommitted 1-finger stroke started just before 2nd finger landed
       isDrawing = false;
       currentStroke = null;
-      pendingFirstPoint = null;
-      tapCandidate = null;
       dragMode = null;
       hasLiveBaseCache = false;
       isPinchZooming = true;
@@ -3121,10 +3103,6 @@
       isPointerActive = true;
       const page = getCurrentPage();
 
-      // Disable accidental blank-tap page flipping while zoomed in > 1x
-      const blank = tapNavEnabled && viewZoom <= 1.015 && isBlankSpot(page, pos.x, pos.y);
-      tapCandidate = blank ? { x: pos.x, y: pos.y, time: performance.now() } : null;
-
       if (currentTool === 'select') {
         if (selectedImageObj) {
           const delDist = Math.hypot(
@@ -3134,7 +3112,6 @@
           if (delDist <= 38) {
             page.images = page.images.filter((img) => img !== selectedImageObj);
             selectedImageObj = null;
-            tapCandidate = null;
             updateThumb(currentPageIndex);
             renderBoard();
             scheduleAutoSave();
@@ -3147,7 +3124,6 @@
           );
           if (resDist <= 42) {
             dragMode = 'resize';
-            tapCandidate = null;
             renderBoard();
             return;
           }
@@ -3165,7 +3141,6 @@
             selectedImageObj = item;
             dragMode = 'move';
             dragOffset = { x: pos.x - item.x, y: pos.y - item.y };
-            tapCandidate = null;
             break;
           }
         }
@@ -3176,11 +3151,6 @@
       if (currentTool === 'laser') {
         isDrawing = true;
         renderBoard();
-        return;
-      }
-
-      if (tapCandidate) {
-        pendingFirstPoint = pos;
         return;
       }
 
@@ -3288,18 +3258,7 @@
       }
       const page = getCurrentPage();
 
-      if (tapCandidate) {
-        const dist = Math.hypot(pos.x - tapCandidate.x, pos.y - tapCandidate.y);
-        if (dist > 10) {
-          tapCandidate = null;
-          if (pendingFirstPoint && currentTool !== 'select' && currentTool !== 'laser') {
-            startActualStroke(pendingFirstPoint, page);
-            pendingFirstPoint = null;
-          }
-        } else {
-          return;
-        }
-      }
+
 
       if (currentTool === 'select' && selectedImageObj && dragMode) {
         if (dragMode === 'move') {
@@ -3358,55 +3317,7 @@
       const page = getCurrentPage();
       const endPos = getBoardCoords(e);
 
-      if (tapCandidate) {
-        const elapsed = performance.now() - tapCandidate.time;
-        const tapX = tapCandidate.x;
-        const firstPt = pendingFirstPoint;
-        tapCandidate = null;
-        pendingFirstPoint = null;
-        isDrawing = false;
-        hasLiveBaseCache = false;
-        if (e.pointerType !== 'mouse') isPointerActive = false;
 
-        if (elapsed < 350) {
-          if (tapX < WIDTH * 0.5) {
-            if (currentPageIndex > 0) {
-              currentPageIndex--;
-              selectedImageObj = null;
-              renderSidebar();
-              renderBoard();
-              triggerTapNavFlash('left', `◀ Page ${currentPageIndex + 1}`);
-            } else {
-              triggerTapNavFlash('left', 'First Page');
-            }
-          } else {
-            if (currentPageIndex < pages.length - 1) {
-              currentPageIndex++;
-              selectedImageObj = null;
-              renderSidebar();
-              renderBoard();
-              triggerTapNavFlash('right', `Page ${currentPageIndex + 1} ▶`);
-            } else {
-              triggerTapNavFlash('right', 'Last Page');
-            }
-          }
-          return;
-        } else if (firstPt && (currentTool === 'pen' || currentTool === 'highlighter')) {
-          const dotStroke = {
-            tool: currentTool,
-            color: currentColor,
-            size: toolSizes[currentTool],
-            points: [firstPt]
-          };
-          drawStrokeToContext(page.inkCtx, dotStroke);
-          page.history.push(dotStroke);
-          page.redoStack = [];
-          updateThumb(currentPageIndex);
-          renderBoard();
-          scheduleAutoSave();
-          return;
-        }
-      }
 
       if (dragMode) {
         dragMode = null;
@@ -3480,6 +3391,10 @@
         btn.classList.toggle('active', btn.id === `tool-${tool}`);
       });
       document.getElementById('floatPenBtn').classList.toggle('active', tool === 'pen');
+      const floatBoxEl = document.getElementById('floatBoxBtn');
+      if (floatBoxEl) {
+        floatBoxEl.classList.toggle('active', tool === 'shape' && currentShapeType === 'rect');
+      }
       const sz = (tool === 'shape' ? toolSizes.pen : toolSizes[tool]) || 16;
       document.getElementById('strokeSize').value = sz;
       document.getElementById('strokeSizeVal').textContent = `${sz} px`;
@@ -3564,8 +3479,6 @@
     function clearCurrentPageInstant() {
       isDrawing = false;
       currentStroke = null;
-      pendingFirstPoint = null;
-      tapCandidate = null;
       const page = getCurrentPage();
       page.history = [];
       page.redoStack = [];
@@ -3578,8 +3491,6 @@
     function triggerDeleteAllDrawings() {
       isDrawing = false;
       currentStroke = null;
-      pendingFirstPoint = null;
-      tapCandidate = null;
       selectedImageObj = null;
 
       pages.forEach((p) => {
@@ -3862,17 +3773,34 @@
     attachStageDraggable(floatingToolsWin, document.getElementById('floatToolsDragHandle'));
 
     const floatPenBtn = document.getElementById('floatPenBtn');
+    const floatBoxBtn = document.getElementById('floatBoxBtn');
     const floatDeleteAllBtn = document.getElementById('floatDeleteAllBtn');
+    const floatRecBtn = document.getElementById('floatRecBtn');
 
     floatPenBtn.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       setTool('pen');
     });
 
+    floatBoxBtn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      currentShapeType = 'rect';
+      document.querySelectorAll('.shape-opt-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.shape === 'rect');
+      });
+      setTool('shape');
+    });
+
     floatDeleteAllBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
       triggerDeleteAllDrawings();
+    });
+
+    floatRecBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleRecording();
     });
 
     function setFloatToolsVisible(show) {
@@ -5457,6 +5385,12 @@
         const btn = document.getElementById('btnRecord');
         btn.classList.add('recording');
         document.getElementById('recBtnText').textContent = 'Stop';
+        const fRec = document.getElementById('floatRecBtn');
+        if (fRec) {
+          fRec.classList.add('recording');
+          fRec.textContent = '⏹️';
+          fRec.title = 'Stop Recording';
+        }
         document.getElementById('minimalRecPill').style.display = 'inline-flex';
         document.getElementById('micMeterWrap').style.display = hasAudioTrack ? 'block' : 'none';
         syncPauseUI();
@@ -5517,6 +5451,12 @@
       const btn = document.getElementById('btnRecord');
       btn.classList.remove('recording');
       document.getElementById('recBtnText').textContent = 'Rec';
+      const fRec = document.getElementById('floatRecBtn');
+      if (fRec) {
+        fRec.classList.remove('recording');
+        fRec.textContent = '⏺️';
+        fRec.title = 'Start / Stop Recording';
+      }
       document.getElementById('minimalRecPill').style.display = 'none';
       document.getElementById('recTimer').textContent = '00:00';
       document.getElementById('micMeterBar').style.width = '0%';

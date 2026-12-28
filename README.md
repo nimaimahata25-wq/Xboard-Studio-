@@ -2,7 +2,7 @@
   <img src="logo.png" alt="Xboard Studio Logo" width="128" height="128" />
 </p>
 
-<h1 align="center">Xboard Studio • Social Video Recorder (v14)</h1>
+<h1 align="center">Xboard Studio • Social Video Recorder (v15)</h1>
 
 <p align="center">
   A zero-backend, installable PWA interactive whiteboard and social video lesson recorder built for educators, creators, and online teachers. Designed for mobile landscape screens and desktop browsers, it runs 100% client-side on <strong>GitHub Pages</strong> over HTTPS.
@@ -14,7 +14,7 @@
 
 | File | Purpose |
 | :--- | :--- |
-| `index.html` | Main Xboard Studio application (v14) |
+| `index.html` | Main Xboard Studio application (v15) |
 | `logo.png` | 512×512 high-DPI app icon and default watermark logo |
 | `logo.svg` | Scalable vector version of the Xboard Studio logo |
 | `icon-192.png` | 192×192 Progressive Web App (PWA) home screen icon |
@@ -37,7 +37,7 @@
   - **Shapes:** Box, Circle, Arrow, Line, and Triangle—automatically synced to your active pen color and stroke size.
   - **Eraser & Laser Pointer:** Smooth pixel erasing and a live red laser dot for presentations.
   - **Image Select & Transform:** Insert images onto any slide, drag to reposition, or pull the corner handle to resize.
-- **Floating Quick Tools:** Minimal, draggable vertical quick-access pill with instant **Pen** and **Delete All Drawings** actions.
+- **Floating Quick Tools:** Minimal, draggable vertical quick-access pill with instant **Pen**, **Box Shape**, **Delete All Drawings**, and **Start/Stop Recording** buttons.
 
 ### Offline Document, Slide & PDF Importing
 - **PDF Import:** Multi-page PDF documents rendered locally via `PDF.js` onto individual whiteboard slides.
@@ -73,7 +73,7 @@
 
 ## Deploying on GitHub Pages
 
-1. **Unzip the Package:** Extract `xboard-studio-v14-deploy.zip` on your computer or phone.
+1. **Unzip the Package:** Extract `xboard-studio-v15-deploy.zip` on your computer or phone.
 2. **Create a Repository:** Create a new repository on GitHub (e.g., `xboard-studio`).
 3. **Upload All Extracted Files:** Upload all files (`index.html`, `logo.png`, `logo.svg`, `icon-192.png`, `apple-touch-icon.png`, `favicon.ico`, `manifest.json`, `sw.js`, `.nojekyll`, and `README.md`) to the root of your repository.
 4. **Enable GitHub Pages:**
