@@ -5326,6 +5326,78 @@
       return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || '';
     }
 
+    // =====================================================================
+    // SCREEN WAKE LOCK (Keep Screen Awake & Unlocked While Recording)
+    // =====================================================================
+    let screenWakeLock = null;
+    let keepAwakeVideoEl = null;
+
+    function createSilentKeepAwakeVideo() {
+      if (keepAwakeVideoEl) return keepAwakeVideoEl;
+      try {
+        // Tiny 2x2 looping canvas stream video fallback for browsers without navigator.wakeLock
+        const tinyCanvas = document.createElement('canvas');
+        tinyCanvas.width = 2;
+        tinyCanvas.height = 2;
+        const tCtx = tinyCanvas.getContext('2d');
+        tCtx.fillStyle = '#000000';
+        tCtx.fillRect(0, 0, 2, 2);
+
+        const vid = document.createElement('video');
+        vid.muted = true;
+        vid.loop = true;
+        vid.playsInline = true;
+        vid.setAttribute('playsinline', '');
+        vid.setAttribute('muted', '');
+        vid.style.position = 'fixed';
+        vid.style.width = '1px';
+        vid.style.height = '1px';
+        vid.style.opacity = '0.001';
+        vid.style.pointerEvents = 'none';
+        vid.style.bottom = '0';
+        vid.style.left = '0';
+        vid.srcObject = tinyCanvas.captureStream(1);
+        document.body.appendChild(vid);
+        keepAwakeVideoEl = vid;
+      } catch (_) {}
+      return keepAwakeVideoEl;
+    }
+
+    async function enableRecordingScreenKeepAwake() {
+      // 1. Standard Screen Wake Lock API (Chrome, Android, Edge, Safari 16.4+)
+      if ('wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+        try {
+          if (screenWakeLock && !screenWakeLock.released) return;
+          screenWakeLock = await navigator.wakeLock.request('screen');
+          screenWakeLock.addEventListener('release', () => {
+            screenWakeLock = null;
+          });
+        } catch (err) {
+          console.warn('WakeLock request skipped:', err);
+        }
+      }
+
+      // 2. Fallback hidden looping video playback to prevent mobile display sleep
+      const vid = createSilentKeepAwakeVideo();
+      if (vid) {
+        vid.play().catch(() => {});
+      }
+    }
+
+    async function disableRecordingScreenKeepAwake() {
+      if (screenWakeLock) {
+        try {
+          await screenWakeLock.release();
+        } catch (_) {}
+        screenWakeLock = null;
+      }
+      if (keepAwakeVideoEl) {
+        try {
+          keepAwakeVideoEl.pause();
+        } catch (_) {}
+      }
+    }
+
     async function startRecording() {
       try {
         closeAllSubmenus();
@@ -5352,6 +5424,7 @@
         isRecording = true;
         isRecordingPaused = false;
         recAccumulatedMs = 0;
+        enableRecordingScreenKeepAwake();
         renderRecordingFrame();
 
         activeStream = new MediaStream(tracks);
@@ -5418,6 +5491,7 @@
       } catch (err) {
         isRecording = false;
         isRecordingPaused = false;
+        disableRecordingScreenKeepAwake();
         console.error(err);
         showToast('Recording failed in this browser');
       }
@@ -5427,6 +5501,7 @@
       isRecording = false;
       isRecordingPaused = false;
       recAccumulatedMs = 0;
+      disableRecordingScreenKeepAwake();
       clearInterval(recTimerInterval);
       cancelAnimationFrame(micMeterRaf);
 
@@ -5877,10 +5952,12 @@
     document.getElementById('btnManualSaveSession').onclick = () => saveSessionNow(true);
     document.getElementById('btnClearSavedSession').onclick = clearSavedSessionAndReset;
 
-    // Save automatically when app goes to background or closes
+    // Save automatically when app goes to background & re-acquire screen wake lock if recording
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
         saveSessionNow(false);
+      } else if (document.visibilityState === 'visible' && isRecording) {
+        enableRecordingScreenKeepAwake();
       }
     });
     window.addEventListener('pagehide', () => saveSessionNow(false));
